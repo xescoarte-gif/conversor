@@ -57,6 +57,27 @@ input::placeholder{color:rgba(255,255,255,.45)}
 #upd{border:2.5px solid var(--ink);background:#ff8a5c;color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;font-family:inherit;box-shadow:0 3px 0 var(--ink)}
 #upd:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 #clr{border:0;background:none;color:#0a5b64;font-size:13px;text-decoration:underline;padding:4px 0;font-family:inherit;font-weight:600}
+
+.calc{margin-top:22px}
+.calc .box{background:rgba(255,246,229,.82);border:2.5px solid var(--ink);border-radius:26px;padding:14px;backdrop-filter:blur(6px)}
+.scr{position:relative;overflow:hidden;border-radius:20px;padding:10px 16px 12px;margin-bottom:14px;color:#fff;text-align:right;
+background:linear-gradient(135deg,#0e9aa7,#0a5b64);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
+.scr:before{content:"";position:absolute;width:120px;height:120px;border-radius:50%;left:-40px;top:-60px;background:rgba(255,255,255,.14)}
+.scr .ex{position:relative;min-height:18px;font-size:14px;opacity:.8;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.scr .ex::-webkit-scrollbar{display:none}
+.scr .nu{position:relative;font-size:40px;font-weight:700;line-height:1.15;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.scr .nu::-webkit-scrollbar{display:none}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.keys button{border:2.5px solid var(--ink);background:#fff6e5;color:var(--ink);border-radius:18px;padding:13px 0;font-size:22px;font-weight:700;font-family:inherit;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;touch-action:manipulation}
+.keys button:active,.keys button.hit{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.keys .op{background:#ff8a5c}.keys .fn{background:#c9f0ea;font-size:18px}.keys .eq{background:#ffd23f}
+.keys .op.sel{background:#ffd23f}
+.send{display:flex;gap:6px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.send span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#0a5b64;margin-right:2px}
+.send button{flex:1;border:0;color:#fff;border-radius:999px;padding:8px 0;font-size:13px;font-weight:700;font-family:inherit;box-shadow:0 3px 0 rgba(16,52,58,.35)}
+.send button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(16,52,58,.35)}
+.send [data-c=ARS]{background:linear-gradient(135deg,#1fa8e8,#0a64c9)}.send [data-c=BRL]{background:linear-gradient(135deg,#2fc77a,#0b8f5a)}
+.send [data-c=EUR]{background:linear-gradient(135deg,#9a6bff,#5a2fc9)}.send [data-c=USD]{background:linear-gradient(135deg,#ff9a3c,#e8453c)}
 </style>
 </head>
 <body>
@@ -68,6 +89,20 @@ input::placeholder{color:rgba(255,255,255,.45)}
 <div class="lab">Cotizaciones</div><div class="rates" id="rates"></div>
 <div class="status" id="st"><span id="stt">Cargando cotizaciones…</span><button id="upd">Actualizar</button></div>
 <div style="text-align:right;margin-top:6px"><button id="clr">Borrar cifras</button></div>
+<section class="calc">
+<div class="lab">Calculadora</div>
+<div class="box">
+<div class="scr"><div class="ex" id="kex">&nbsp;</div><div class="nu" id="knu">0</div></div>
+<div class="keys" id="keys">
+<button class="fn" data-k="C">C</button><button class="fn" data-k="B" aria-label="Borrar">⌫</button><button class="fn" data-k="%">%</button><button class="op" data-k="/">÷</button>
+<button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="*">×</button>
+<button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="-">−</button>
+<button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
+<button class="fn" data-k="N" aria-label="Cambiar signo">±</button><button data-k="0">0</button><button data-k=",">,</button><button class="eq" data-k="=">=</button>
+</div>
+<div class="send" id="send"><span>Pasar a</span></div>
+</div>
+</section>
 </main>
 <script>
 const CUR=[{c:'ARS',n:'Peso argentino'},{c:'BRL',n:'Real'},{c:'EUR',n:'Euro'},{c:'USD',n:'Dólar'}];
@@ -128,6 +163,78 @@ $('clr').onclick=()=>{S.val=null;CUR.forEach(({c})=>$('i'+c).value='');$('iUSD')
 paintOpt();applyARS();render(S.last);load();
 setInterval(load,10*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+
+/* ---- Calculadora (funciona sin conexión) ---- */
+(function(){
+const OPS={'+':'+','-':'−','*':'×','/':'÷'};
+let T=[],E='0',done=false,err=false;const okv=v=>isFinite(v)&&Math.abs(v)<1e21; // T: [num,op,num,op...] ya cerrados; E: número que se escribe
+const rnd=v=>{if(!isFinite(v))return v;const r=parseFloat(v.toPrecision(12));return Object.is(r,-0)?0:r};
+function calc(tokens){ // respeta × ÷ antes que + −
+  const a=[tokens[0]];
+  for(let i=1;i<tokens.length;i+=2){const o=tokens[i],n=tokens[i+1];
+    if(o==='*')a[a.length-1]=a[a.length-1]*n;else if(o==='/')a[a.length-1]=n===0?NaN:a[a.length-1]/n;else a.push(o,n)}
+  let r=a[0];for(let i=1;i<a.length;i+=2)r=a[i]==='+'?r+a[i+1]:r-a[i+1];return rnd(r)}
+const num=e=>parseFloat(e.replace(',','.'))||0;
+function show(e){ // número con puntos de miles y coma decimal, respetando lo que se escribe
+  const neg=e[0]==='-';if(neg)e=e.slice(1);const [i,d]=e.split(',');
+  const ip=(i||'0').replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (neg?'-':'')+ip+(d!==undefined?','+d:'')}
+function toE(v){if(!isFinite(v))return null;let s=String(rnd(v));if(/e/.test(s))s=rnd(v).toFixed(10).replace(/0+$/,'').replace(/\.$/,'');return s.replace('.',',')}
+function paint(){
+  const ex=T.map((t,i)=>i%2?' '+OPS[t]+' ':show(toE(t))).join('');
+  $('kex').textContent=err?' ':(ex+(done?' =':''))||' ';
+  $('knu').textContent=err?err:show(E);
+  $('knu').scrollLeft=1e6;$('kex').scrollLeft=1e6;
+  const last=T.length%2===0&&T.length?T[T.length-1]:null;
+  document.querySelectorAll('#keys .op').forEach(b=>b.classList.toggle('sel',fresh&&b.dataset.k===last));}
+let fresh=false; // acaba de pulsarse una operación: el próximo dígito empieza número nuevo
+function press(k){
+  if(err&&k!=='C'){T=[];E='0';err=false}
+  if(/^\d$/.test(k)){
+    if(done){T=[];E='0';done=false}
+    if(fresh){E='0';fresh=false}
+    const digits=E.replace(/[-,]/g,'');if(digits.length>=15)return;
+    E=E==='0'?k:E==='-0'?'-'+k:E+k;
+  }else if(k===','){
+    if(done){T=[];E='0';done=false}
+    if(fresh){E='0';fresh=false}
+    if(!E.includes(','))E+=',';
+  }else if(OPS[k]){
+    if(done){T=[];done=false}
+    if(fresh&&T.length){T[T.length-1]=k}
+    else{T.push(num(E),k);const pv=calc(T.slice(0,-1));if(!okv(pv)){err=isNaN(pv)?'No se puede ÷ 0':'Número muy grande';T=[];E='0';paint();return}E=toE(pv)}
+    fresh=true;
+  }else if(k==='='){
+    if(done||!T.length)return;
+    const tk=fresh?T.slice(0,-1):[...T,num(E)];
+    const r=calc(tk);T=tk;done=true;fresh=false;
+    if(!okv(r)){err=isNaN(r)?'No se puede ÷ 0':'Número muy grande';T=[];E='0'}else E=toE(r);
+  }else if(k==='C'){T=[];E='0';done=false;fresh=false;err=false}
+  else if(k==='B'){
+    if(done){T=[];done=false;}
+    else if(fresh){T.pop();E=toE(T.pop()??0);fresh=false}
+    else{E=E.slice(0,-1);if(E===''||E==='-')E='0'}
+  }else if(k==='N'){if(done){T=[];done=false}if(fresh){E='0';fresh=false}E=E[0]==='-'?E.slice(1):(E==='0'?'0':'-'+E)}
+  else if(k==='%'){
+    if(done){T=[];done=false}
+    if(fresh){E='0';fresh=false}
+    const v=num(E),o=T[T.length-1];
+    E=toE(T.length&&(o==='+'||o==='-')?calc(T.slice(0,-1))*v/100:v/100)||'0';
+  }
+  paint();
+}
+window.calcPress=press; window.calcValue=()=>err?null:num(E);
+$('keys').addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  let k=e.key;const m={'Enter':'=','Backspace':'B','Escape':'C','Delete':'C','.':',','x':'*','X':'*'};if(m[k])k=m[k];
+  if(!/^[\d,+\-*/=%BC]$/.test(k))return;e.preventDefault();press(k);
+  const b=document.querySelector(`#keys [data-k="${CSS.escape(k)}"]`);if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}});
+const sd=$('send');
+CUR.forEach(({c})=>{const b=document.createElement('button');b.textContent=c;b.dataset.c=c;
+  b.onclick=()=>{const v=window.calcValue();if(v==null)return;S.last=c;S.val=v;$('i'+c).value=fmt(v,c);render(c);
+    $('i'+c).closest('.row').scrollIntoView({behavior:'smooth',block:'center'})};sd.appendChild(b)});
+paint();
+})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
