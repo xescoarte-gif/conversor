@@ -59,6 +59,12 @@ input::placeholder{color:rgba(255,255,255,.45)}
 #clr{border:0;background:none;color:#0a5b64;font-size:13px;text-decoration:underline;padding:4px 0;font-family:inherit;font-weight:600}
 
 .calc{margin-top:22px}
+/* en pantallas anchas (ordenador): calculadora al lado del conversor */
+@media (min-width:900px){
+main{max-width:980px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;align-items:start}
+header{grid-column:1/-1}
+.calc{margin-top:0;position:sticky;top:18px}
+}
 .calc .box{background:rgba(255,246,229,.82);border:2.5px solid var(--ink);border-radius:26px;padding:14px;backdrop-filter:blur(6px)}
 .scr{position:relative;overflow:hidden;border-radius:20px;padding:10px 16px 12px;margin-bottom:14px;color:#fff;text-align:right;
 background:linear-gradient(135deg,#0e9aa7,#0a5b64);box-shadow:inset 0 -4px 0 rgba(0,0,0,.15)}
@@ -84,11 +90,13 @@ background:linear-gradient(135deg,#0e9aa7,#0a5b64);box-shadow:inset 0 -4px 0 rgb
 <main>
 <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <header><h1>Conversor<small>Alma Turquesa</small></h1><div class="sun"></div></header>
+<div class="conv">
 <div id="rows"></div>
 <div class="ars-opt" id="opt"></div>
 <div class="lab">Cotizaciones</div><div class="rates" id="rates"></div>
 <div class="status" id="st"><span id="stt">Cargando cotizaciones…</span><button id="upd">Actualizar</button></div>
 <div style="text-align:right;margin-top:6px"><button id="clr">Borrar cifras</button></div>
+</div>
 <section class="calc">
 <div class="lab">Calculadora</div>
 <div class="box">
